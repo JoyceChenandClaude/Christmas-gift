@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 适配 iPhone 刘海屏/灵动岛，禁用双击放大，确保 Safari 全屏体验 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="圣诞惊喜树" />
+  <meta name="theme-color" content="#0b172a" />
+  <title>🎄 圣诞惊喜树 · 拆开你的专属祝福</title>
+
+  <!-- 动态生成的超可爱主屏幕图标占位，页面加载瞬间自动注入 512x512 高清萌系圣诞树图标 -->
+  <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="favicon-icon" rel="icon" type="image/png" href="" />
+
+  <style>
+    /* ==========================================================================
+       1. 基础重置与 iOS Safari 专属优化（零外部依赖，纯系统优雅字体）
+       ========================================================================== */
+    :root {
+      --bg-top: #071120;
+      --bg-mid: #10243e;
+      --bg-bot: #1a1b36;
+      --gold-light: #fff3b0;
+      --gold-main: #ffd166;
+      --gold-deep: #d49a2a;
+      --red-main: #e63946;
+      --red-deep: #9e1928;
+      --cream-card: #fffaf0;
+      --text-dark: #3b2314;
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      color: #ffffff;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+
+    /* ==========================================================================
+       2. 背景层：极光光晕、闪烁星辰与雪花画布
+       ========================================================================== */
+    .sky-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 24%, rgba(255, 214, 102, 0.16) 0%, rgba(255, 214, 102, 0) 48%),
+        radial-gradient(circle at 18% 15%, rgba(72, 187, 170, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 82% 20%, rgba(230, 57, 70, 0.12) 0%, transparent 45%);
+      z-index: 1;
+    }
+
+    #snow-canvas, #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #snow-canvas { z-index: 2; }
+    #fx-canvas { z-index: 40; }
+
+    /* ==========================================================================
+       3. 主界面布局与顶部 HUD 控制栏
+       ========================================================================== */
+    .app-container {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-top: calc(var(--safe-top) + 8px);
+      padding-bottom: calc(var(--safe-bottom) + 8px);
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 232, 179, 0.28);
+      border-radius: 999px;
+      padding: 8px 14px;
+      color: #fff8e7;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      transition: transform 0.16s ease, background 0.2s ease;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.93);
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .pill-btn.gold-accent {
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.26), rgba(230, 57, 70, 0.24));
+      border-color: rgba(255, 214, 102, 0.55);
+    }
+
+    .header-title-wrap {
+      text-align: center;
+      margin-top: 4px;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+
+    .header-title {
+      font-size: clamp(20px, 5.4vw, 26px);
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      background: linear-gradient(180deg, #ffffff 15%, #ffe08a 85%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 10px rgba(255, 209, 102, 0.35));
+    }
+
+    .header-sub {
+      font-size: 12px;
+      color: rgba(255, 245, 224, 0.78);
+      margin-top: 3px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ==========================================================================
+       4. 舞台区域：圣诞树 + 树下礼物堆
+       ========================================================================== */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      overflow: hidden;
+    }
+
+    /* 雪地地面 */
+    .snow-ground {
+      position: absolute;
+      bottom: -36px;
+      left: -15%;
+      width: 130%;
+      height: 155px;
+      background: radial-gradient(ellipse at 50% 25%, #f4f9ff 0%, #dbeafe 55%, #b8d0eb 100%);
+      border-radius: 50% 50% 0 0;
+      box-shadow: 0 -8px 30px rgba(255, 255, 255, 0.22);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* 圣诞树容器 */
+    .tree-wrapper {
+      position: relative;
+      width: min(88vw, 390px);
+      height: min(56vh, 430px);
+      margin-bottom: 58px;
+      z-index: 8;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    #christmas-tree-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+    }
+
+    /* 树顶星星动画与可点击交互 */
+    .star-group {
+      cursor: pointer;
+      transform-origin: 200px 44px;
+      animation: starPulse 2.6s ease-in-out infinite;
+    }
+
+    .star-group.spin-burst {
+      animation: starSpin 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes starPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.85)); }
+      50% { transform: scale(1.08) rotate(3deg); filter: drop-shadow(0 0 22px rgba(255, 238, 130, 1)); }
+    }
+
+    @keyframes starSpin {
+      0% { transform: scale(1) rotate(0deg); }
+      40% { transform: scale(1.32) rotate(180deg); }
+      100% { transform: scale(1) rotate(360deg); }
+    }
+
+    /* 彩灯呼吸闪烁 */
+    .fairy-light {
+      animation: twinkle 1.8s ease-in-out infinite alternate;
+    }
+    .fairy-light:nth-child(2n) { animation-delay: 0.45s; }
+    .fairy-light:nth-child(3n) { animation-delay: 0.9s; }
+    .fairy-light:nth-child(4n) { animation-delay: 1.35s; }
+
+    @keyframes twinkle {
+      0% { opacity: 0.45; transform: scale(0.88); }
+      100% { opacity: 1; transform: scale(1.16); }
+    }
+
+    /* 可互动挂件（铃铛/彩球/拐杖糖） */
+    .ornament-interactive {
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .bell-ringing {
+      animation: bellSwing 0.65s ease-in-out;
+    }
+
+    @keyframes bellSwing {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(18deg); }
+      40% { transform: rotate(-16deg); }
+      60% { transform: rotate(11deg); }
+      80% { transform: rotate(-7deg); }
+    }
+
+    /* ==========================================================================
+       5. 树下礼物盒区域
+       ========================================================================== */
+    .gifts-zone {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(96vw, 440px);
+      height: 132px;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .gift-box {
+      position: absolute;
+      cursor: pointer;
+      pointer-events: auto;
+      transform-origin: bottom center;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+      animation: giftIdle 3s ease-in-out infinite;
+    }
+
+    .gift-box:hover {
+      transform: translateY(-4px) scale(1.05);
+    }
+
+    .gift-box:active {
+      transform: scale(0.92);
+    }
+
+    .gift-box.opened {
+      filter: saturate(0.65) brightness(0.92);
+    }
+
+    .gift-box.opening {
+      animation: giftPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+    }
+
+    .gift-lid {
+      transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: center bottom;
+    }
+
+    .gift-box.opened .gift-lid {
+      transform: translateY(-10px) rotate(-14deg);
+    }
+
+    .gift-badge {
+      position: absolute;
+      top: -6px;
+      right: -4px;
+      background: #ffd166;
+      color: #6b240c;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 99px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      pointer-events: none;
+    }
+
+    .gift-box.opened .gift-badge {
+      background: #a7f3d0;
+      color: #065f46;
+    }
+
+    @keyframes giftIdle {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(1.2deg); }
+    }
+
+    @keyframes giftPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.22, 0.84); }
+      70% { transform: scale(0.94, 1.14) translateY(-12px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    /* 底部操作栏 */
+    .bottom-actions {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 16px 2px;
+    }
+
+    /* ==========================================================================
+       6. 精美祝福卡片弹窗 (Modal)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(5, 11, 24, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .modal-backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .blessing-card {
+      position: relative;
+      width: 100%;
+      max-width: 365px;
+      background: linear-gradient(165deg, #fffdf7 0%, #fff4dc 65%, #fde8c8 100%);
+      border-radius: 26px;
+      padding: 26px 22px 22px;
+      color: var(--text-dark);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.55),
+        0 0 0 2px #f6c85f,
+        inset 0 0 0 6px #fffaf0,
+        inset 0 0 0 8px rgba(212, 154, 42, 0.35);
+      transform: scale(0.76) translateY(28px);
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .modal-backdrop.show .blessing-card {
+      transform: scale(1) translateY(0);
+    }
+
+    /* 卡片四角装饰 */
+    .card-corner {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-color: #d49a2a;
+      border-style: solid;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+    .card-corner.tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; border-top-left-radius: 8px; }
+    .card-corner.tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; border-top-right-radius: 8px; }
+    .card-corner.bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; border-bottom-left-radius: 8px; }
+    .card-corner.br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; border-bottom-right-radius: 8px; }
+
+    .card-tag {
+      display: inline-block;
+      background: linear-gradient(135deg, #d9383a, #b31e24);
+      color: #fff6db;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 4px 12px;
+      border-radius: 99px;
+      box-shadow: 0 3px 10px rgba(179, 30, 36, 0.28);
+      margin-bottom: 12px;
+    }
+
+    .card-icon {
+      font-size: 46px;
+      line-height: 1.1;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 4px 8px rgba(212, 154, 42, 0.25));
+      animation: floatIcon 2.4s ease-in-out infinite;
+    }
+
+    @keyframes floatIcon {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #8f1d21;
+      margin-bottom: 12px;
+      letter-spacing: 0.5px;
+    }
+
+    .card-divider {
+      width: 64px;
+      height: 2px;
+      margin: 0 auto 14px;
+      background: linear-gradient(90deg, transparent, #d49a2a, transparent);
+    }
+
+    .card-body {
+      font-size: 15.5px;
+      line-height: 1.75;
+      color: #4a2c18;
+      font-weight: 500;
+      padding: 0 6px;
+      margin-bottom: 18px;
+      min-height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-footer-sign {
+      font-size: 12px;
+      color: #9c7248;
+      margin-bottom: 18px;
+      font-style: italic;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .card-btn {
+      flex: 1;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .card-btn:active {
+      transform: scale(0.95);
+    }
+
+    .card-btn-secondary {
+      background: rgba(212, 154, 42, 0.18);
+      color: #7c4a15;
+      border: 1px solid rgba(212, 154, 42, 0.4);
+    }
+
+    .card-btn-primary {
+      background: linear-gradient(135deg, #e63946, #b91c28);
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(214, 40, 57, 0.35);
+    }
+
+    /* ==========================================================================
+       7. 祝福图鉴抽屉（查看已解锁的全部18条祝福 & 添加到主屏幕指引）
+       ========================================================================== */
+    .drawer-card {
+      width: 100%;
+      max-width: 420px;
+      max-height: 82vh;
+      background: linear-gradient(180deg, #132540 0%, #0d192d 100%);
+      border: 1px solid rgba(255, 214, 102, 0.35);
+      border-radius: 24px;
+      padding: 20px 18px;
+      color: #fff8e7;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      transform: translateY(24px) scale(0.94);
+      transition: transform 0.3s ease;
+    }
+
+    .modal-backdrop.show .drawer-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .drawer-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffd166;
+    }
+
+    .close-x {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .collection-grid {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 4px 2px 10px;
+    }
+
+    .mini-card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 214, 102, 0.22);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .mini-card:active {
+      transform: scale(0.96);
+    }
+
+    .mini-card.unlocked {
+      background: linear-gradient(145deg, rgba(255, 244, 220, 0.16), rgba(230, 57, 70, 0.14));
+      border-color: rgba(255, 214, 102, 0.5);
+    }
+
+    .mini-card.locked {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .mini-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #ffd166;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .mini-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 轻提示 Toast */
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 56px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 90;
+      background: rgba(20, 33, 56, 0.94);
+      border: 1px solid rgba(255, 209, 102, 0.55);
+      color: #fff8e7;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 18px;
+      border-radius: 999px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 背景极光与画布 -->
+  <div class="sky-glow"></div>
+  <canvas id="snow-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- 轻提示 -->
+  <div id="toast" class="toast">✨ 已复制祝福语，快去分享给朋友吧！</div>
+
+  <!-- 主应用界面 -->
+  <div class="app-container">
+    <!-- 顶部状态栏 -->
+    <header class="top-bar">
+      <button id="btn-sound" class="pill-btn" aria-label="切换音乐">
+        <span id="sound-icon">🔇</span>
+        <span id="sound-label">八音盒</span>
+      </button>
+
+      <button id="btn-collection" class="pill-btn gold-accent" aria-label="祝福图鉴">
+        <span>📜 祝福图鉴</span>
+        <span id="progress-text">0/18</span>
+      </button>
+
+      <button id="btn-pwa-tip" class="pill-btn" aria-label="添加到桌面">
+        <span>📲 存桌面</span>
+      </button>
+    </header>
+
+    <!-- 标题区 -->
+    <div class="header-title-wrap">
+      <h1 class="header-title">✨ Merry Christmas ✨</h1>
+      <p class="header-sub">点一点树顶星星、摇一摇铃铛，拆开树下的惊喜礼物吧</p>
+    </div>
+
+    <!-- 中央圣诞树与礼物舞台 -->
+    <main class="stage">
+      <div class="snow-ground"></div>
+
+      <!-- 圣诞树 SVG -->
+      <div class="tree-wrapper">
+        <svg id="christmas-tree-svg" viewBox="0 0 400 460" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- 树叶渐变 -->
+            <linearGradient id="treeGrad1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2d8a68" />
+              <stop offset="100%" stop-color="#134e3a" />
+            </linearGradient>
+            <linearGradient id="treeGrad2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#257a5b" />
+              <stop offset="100%" stop-color="#0f4030" />
+            </linearGradient>
+            <linearGradient id="treeGrad3" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1f6b50" />
+              <stop offset="100%" stop-color="#0b3124" />
+            </linearGradient>
+            <!-- 树干渐变 -->
+            <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#5c361c" />
+              <stop offset="50%" stop-color="#7c4b27" />
+              <stop offset="100%" stop-color="#472813" />
+            </linearGradient>
+            <!-- 金色星星渐变 -->
+            <linearGradient id="starGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fff9c4" />
+              <stop offset="45%" stop-color="#ffd54f" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+            <!-- 丝带金红渐变 -->
+            <linearGradient id="ribbonGold" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#f59e0b" />
+              <stop offset="50%" stop-color="#fef08a" />
+              <stop offset="100%" stop-color="#d97706" />
+            </linearGradient>
+            <linearGradient id="ribbonRed" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#b91c1c" />
+              <stop offset="50%" stop-color="#f87171" />
+              <stop offset="100%" stop-color="#991b1b" />
+            </linearGradient>
+            <!-- 铃铛渐变 -->
+            <linearGradient id="bellGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="60%" stop-color="#eab308" />
+              <stop offset="100%" stop-color="#a16207" />
+            </linearGradient>
+          </defs>
+
+          <!-- 树下暖光投影 -->
+          <ellipse cx="200" cy="422" rx="135" ry="18" fill="rgba(15, 23, 42, 0.28)" />
+
+          <!-- 树干 -->
+          <path d="M178 365 L222 365 L228 422 C228 426 172 426 172 422 Z" fill="url(#trunkGrad)" />
+
+          <!-- 底层树冠 -->
+          <path d="M200 225 C145 275 88 332 58 372 C95 384 148 376 200 382 C252 376 305 384 342 372 C312 332 255 275 200 225 Z" fill="url(#treeGrad3)" />
+          <!-- 底层积雪边缘 -->
+          <path d="M62 370 C85 378 115 372 138 377 C116 367 90 364 62 370 Z" fill="rgba(255,255,255,0.65)" />
+          <path d="M338 370 C315 378 285 372 262 377 C284 367 310 364 338 370 Z" fill="rgba(255,255,255,0.65)" />
+
+          <!-- 中层树冠 -->
+          <path d="M200 142 C152 188 106 242 82 282 C120 294 160 286 200 292 C240 286 280 294 318 282 C294 242 248 188 200 142 Z" fill="url(#treeGrad2)" />
+          <!-- 中层积雪边缘 -->
+          <path d="M86 280 C106 287 132 282 152 287 C132 278 108 275 86 280 Z" fill="rgba(255,255,255,0.7)" />
+          <path d="M314 280 C294 287 268 282 248 287 C268 278 292 275 314 280 Z" fill="rgba(255,255,255,0.7)" />
+
+          <!-- 顶层树冠 -->
+          <path d="M200 62 C164 102 128 152 110 192 C142 202 170 196 200 200 C230 196 258 202 290 192 C272 152 236 102 200 62 Z" fill="url(#treeGrad1)" />
+          <!-- 顶层积雪边缘 -->
+          <path d="M114 190 C130 196 150 192 165 196 C150 188 132 186 114 190 Z" fill="rgba(255,255,255,0.75)" />
+          <path d="M286 190 C270 196 250 192 235 196 C250 188 268 186 286 190 Z" fill="rgba(255,255,255,0.75)" />
+
+          <!-- 缠绕的圣诞丝带（三层流线） -->
+          <path d="M148 138 Q205 168 264 156" fill="none" stroke="url(#ribbonRed)" stroke-width="7" stroke-linecap="round" opacity="0.92" />
+          <path d="M148 138 Q205 168 264 156" fill="none" stroke="#fef08a" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round" />
+
+          <path d="M112 232 Q200 272 298 248" fill="none" stroke="url(#ribbonGold)" stroke-width="8" stroke-linecap="round" opacity="0.92" />
+          <path d="M112 232 Q200 272 298 248" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 6" stroke-linecap="round" />
+
+          <path d="M84 328 Q202 374 322 340" fill="none" stroke="url(#ribbonRed)" stroke-width="9" stroke-linecap="round" opacity="0.92" />
+          <path d="M84 328 Q202 374 322 340" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="6 6" stroke-linecap="round" />
+
+          <!-- 发光彩灯串 -->
+          <g id="fairy-lights-layer">
+            <circle class="fairy-light" cx="176" cy="116" r="4.5" fill="#fde047" />
+            <circle class="fairy-light" cx="224" cy="126" r="4.5" fill="#fb7185" />
+            <circle class="fairy-light" cx="152" cy="174" r="5" fill="#38bdf8" />
+            <circle class="fairy-light" cx="204" cy="180" r="5" fill="#fde047" />
+            <circle class="fairy-light" cx="252" cy="172" r="5" fill="#a7f3d0" />
+            <circle class="fairy-light" cx="132" cy="222" r="5" fill="#fb7185" />
+            <circle class="fairy-light" cx="184" cy="236" r="5.5" fill="#fde047" />
+            <circle class="fairy-light" cx="242" cy="226" r="5" fill="#38bdf8" />
+            <circle class="fairy-light" cx="282" cy="266" r="5.5" fill="#fde047" />
+            <circle class="fairy-light" cx="110" cy="306" r="5.5" fill="#38bdf8" />
+            <circle class="fairy-light" cx="164" cy="322" r="6" fill="#fb7185" />
+            <circle class="fairy-light" cx="228" cy="316" r="6" fill="#fde047" />
+            <circle class="fairy-light" cx="294" cy="318" r="5.5" fill="#a7f3d0" />
+            <circle class="fairy-light" cx="136" cy="358" r="5.5" fill="#fde047" />
+            <circle class="fairy-light" cx="266" cy="356" r="5.5" fill="#fb7185" />
+          </g>
+
+          <!-- 可点击互动挂件：彩球、拐杖糖、金色小铃铛 -->
+          <g id="ornaments-layer">
+            <!-- 彩球 1 -->
+            <g class="ornament-interactive" data-sound="chime" transform="translate(166, 152)">
+              <line x1="0" y1="-10" x2="0" y2="-4" stroke="#fde047" stroke-width="1.5" />
+              <circle cx="0" cy="4" r="9" fill="#ef4444" />
+              <circle cx="-3" cy="1" r="2.5" fill="rgba(255,255,255,0.65)" />
+            </g>
+
+            <!-- 彩球 2 -->
+            <g class="ornament-interactive" data-sound="chime" transform="translate(232, 198)">
+              <line x1="0" y1="-10" x2="0" y2="-4" stroke="#fde047" stroke-width="1.5" />
+              <circle cx="0" cy="5" r="10" fill="#3b82f6" />
+              <circle cx="-3" cy="2" r="3" fill="rgba(255,255,255,0.65)" />
+            </g>
+
+            <!-- 彩球 3 -->
+            <g class="ornament-interactive" data-sound="chime" transform="translate(144, 266)">
+              <line x1="0" y1="-10" x2="0" y2="-4" stroke="#fde047" stroke-width="1.5" />
+              <circle cx="0" cy="5" r="10.5" fill="#f59e0b" />
+              <circle cx="-3" cy="2" r="3" fill="rgba(255,255,255,0.7)" />
+            </g>
+
+            <!-- 彩球 4 -->
+            <g class="ornament-interactive" data-sound="chime" transform="translate(256, 286)">
+              <line x1="0" y1="-10" x2="0" y2="-4" stroke="#fde047" stroke-width="1.5" />
+              <circle cx="0" cy="5" r="10.5" fill="#ec4899" />
+              <circle cx="-3" cy="2" r="3" fill="rgba(255,255,255,0.7)" />
+            </g>
+
+            <!-- 拐杖糖 1 -->
+            <g class="ornament-interactive" data-sound="chime" transform="translate(196, 264) rotate(-14)">
+              <path d="M0 16 L0 2 C0 -6 12 -6 12 2" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" />
+              <path d="M0 16 L0 2 C0 -6 12 -6 12 2" fill="none" stroke="#ef4444" stroke-width="6" stroke-dasharray="4 4" stroke-linecap="round" />
+            </g>
+
+            <!-- 拐杖糖 2 -->
+            <g class="ornament-interactive" data-sound="chime" transform="translate(192, 344) rotate(15)">
+              <path d="M0 16 L0 2 C0 -6 12 -6 12 2" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" />
+              <path d="M0 16 L0 2 C0 -6 12 -6 12 2" fill="none" stroke="#ef4444" stroke-width="6" stroke-dasharray="4 4" stroke-linecap="round" />
+            </g>
+
+            <!-- 互动金色铃铛 1 -->
+            <g class="ornament-interactive bell-item" data-sound="bell" transform="translate(206, 146)" style="transform-origin: 206px 138px;">
+              <path d="M-10 10 C-10 -2 10 -2 10 10 L13 15 L-13 15 Z" fill="url(#bellGold)" />
+              <circle cx="0" cy="16" r="3.5" fill="#b45309" />
+              <path d="M-4 -1 L4 -1" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+            </g>
+
+            <!-- 互动金色铃铛 2 -->
+            <g class="ornament-interactive bell-item" data-sound="bell" transform="translate(154, 304)" style="transform-origin: 154px 296px;">
+              <path d="M-11 11 C-11 -2 11 -2 11 11 L14 16 L-14 16 Z" fill="url(#bellGold)" />
+              <circle cx="0" cy="17" r="3.8" fill="#b45309" />
+              <path d="M-5 -1 L5 -1" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+            </g>
+
+            <!-- 互动金色铃铛 3 -->
+            <g class="ornament-interactive bell-item" data-sound="bell" transform="translate(248, 332)" style="transform-origin: 248px 324px;">
+              <path d="M-11 11 C-11 -2 11 -2 11 11 L14 16 L-14 16 Z" fill="url(#bellGold)" />
+              <circle cx="0" cy="17" r="3.8" fill="#b45309" />
+              <path d="M-5 -1 L5 -1" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- 树顶金色大星星（可点击许愿洒金粉） -->
+          <g id="tree-star" class="star-group">
+            <circle cx="200" cy="44" r="34" fill="rgba(255, 224, 102, 0.22)" />
+            <polygon
+              points="200,12 209,33 232,35 214,50 220,72 200,60 180,72 186,50 168,35 191,33"
+              fill="url(#starGold)"
+              stroke="#fffbeb"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+            <!-- 星星可爱高光 -->
+            <circle cx="195" cy="38" r="2.5" fill="#ffffff" opacity="0.85" />
+          </g>
+        </svg>
+      </div>
+
+      <!-- 树下礼物盒子容器（由 JS 动态渲染 9 个精致礼盒，支持换一批体验全部 18 条祝福） -->
+      <div id="gifts-zone" class="gifts-zone"></div>
+    </main>
+
+    <!-- 底部操作按钮 -->
+    <footer class="bottom-actions">
+      <button id="btn-refresh-gifts" class="pill-btn gold-accent">
+        <span>🎁 换一批新礼盒</span>
+      </button>
+      <button id="btn-random-open" class="pill-btn">
+        <span>✨ 随机拆一个</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- 祝福卡片弹窗 -->
+  <div id="card-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="blessing-card">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div id="card-tag" class="card-tag">第 01 / 18 份圣诞祝福</div>
+      <div id="card-icon" class="card-icon">🎄</div>
+      <h2 id="card-title" class="card-title">星光常伴 · 岁岁平安</h2>
+      <div class="card-divider"></div>
+      <p id="card-body" class="card-body">祝福内容加载中...</p>
+      <div class="card-footer-sign">—— 来自圣诞树下的暖心心意 ❄️</div>
+
+      <div class="card-actions">
+        <button id="btn-copy-blessing" class="card-btn card-btn-secondary">📋 复制祝福</button>
+        <button id="btn-close-card" class="card-btn card-btn-primary">收下这份好运 ✨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 祝福图鉴弹窗 -->
+  <div id="collection-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <span class="drawer-title">📜 圣诞祝福图鉴 (<span id="drawer-count">0</span>/18)</span>
+        <button id="btn-close-collection" class="close-x" aria-label="关闭">✕</button>
+      </div>
+      <p style="font-size: 12px; color: rgba(255,248,231,0.72); margin-bottom: 10px;">
+        点击已点亮的卡片可随时重温祝福，集齐 18 份解锁全部圣诞好运！
+      </p>
+      <div id="collection-grid" class="collection-grid"></div>
+    </div>
+  </div>
+
+  <!-- iOS Safari 添加到主屏幕指引弹窗 -->
+  <div id="pwa-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="drawer-card" style="max-width: 360px;">
+      <div class="drawer-header">
+        <span class="drawer-title">📲 把圣诞树放到手机桌面</span>
+        <button id="btn-close-pwa" class="close-x" aria-label="关闭">✕</button>
+      </div>
+      <div style="font-size: 14px; line-height: 1.75; color: #fff8e7;">
+        <p style="margin-bottom: 10px;">1. 请确保在苹果手机 <strong>Safari 浏览器</strong> 中打开本页面。</p>
+        <p style="margin-bottom: 10px;">2. 点击底部工具栏中间的 <strong>「分享」按钮</strong>（方框带向上箭头图标 ⬆️）。</p>
+        <p style="margin-bottom: 10px;">3. 向下滑动菜单，点击 <strong>「添加到主屏幕」</strong>。</p>
+        <p style="color: #ffd166; font-weight: 600;">✨ 专属萌系圣诞树图标已为你准备好，添加到桌面后即可像 App 一样全屏打开！</p>
+      </div>
+      <button id="btn-ok-pwa" class="card-btn card-btn-primary" style="margin-top: 16px; width: 100%;">我知道啦 🎄</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. 动态绘制超可爱主屏幕图标（Apple Touch Icon & Favicon，512x512）
+         ======================================================================== */
+      function generateCuteAppIcon() {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext("2d");
+
+          // 温暖夜空渐变背景
+          const bg = ctx.createLinearGradient(0, 0, 512, 512);
+          bg.addColorStop(0, "#13294b");
+          bg.addColorStop(0.55, "#1e3a5f");
+          bg.addColorStop(1, "#7f1d1d");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 512, 512);
+
+          // 柔和背景光晕
+          const glow = ctx.createRadialGradient(256, 230, 20, 256, 230, 220);
+          glow.addColorStop(0, "rgba(255, 224, 102, 0.38)");
+          glow.addColorStop(1, "rgba(255, 224, 102, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, 512, 512);
+
+          // 雪地圆弧
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath();
+          ctx.ellipse(256, 485, 310, 95, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 树干
+          ctx.fillStyle = "#7c4b27";
+          ctx.beginPath();
+          ctx.roundRect(228, 375, 56, 62, 12);
+          ctx.fill();
+
+          // 萌系圆润三层圣诞树
+          const layers = [
+            { topY: 225, botY: 392, halfW: 158, color: "#15803d" },
+            { topY: 162, botY: 312, halfW: 126, color: "#16a34a" },
+            { topY: 105, botY: 235, halfW: 92, color: "#22c55e" }
+          ];
+          layers.forEach((l) => {
+            ctx.fillStyle = l.color;
+            ctx.beginPath();
+            ctx.moveTo(256, l.topY);
+            ctx.quadraticCurveTo(256 - l.halfW * 0.55, (l.topY + l.botY) * 0.55, 256 - l.halfW, l.botY - 12);
+            ctx.quadraticCurveTo(256, l.botY + 18, 256 + l.halfW, l.botY - 12);
+            ctx.quadraticCurveTo(256 + l.halfW * 0.55, (l.topY + l.botY) * 0.55, 256, l.topY);
+            ctx.closePath();
+            ctx.fill();
+          });
+
+          // 可爱表情（大眼睛 + 腮红 + 微笑）
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath();
+          ctx.arc(224, 265, 11, 0, Math.PI * 2);
+          ctx.arc(288, 265, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 眼睛高光
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(220, 261, 4, 0, Math.PI * 2);
+          ctx.arc(284, 261, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 粉嫩腮红
+          ctx.fillStyle = "rgba(251, 113, 133, 0.75)";
+          ctx.beginPath();
+          ctx.ellipse(202, 282, 14, 8, 0, 0, Math.PI * 2);
+          ctx.ellipse(310, 282, 14, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 萌萌微笑嘴巴
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(256, 276, 13, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+
+          // 树顶大金星
+          ctx.fillStyle = "#ffd166";
+          ctx.strokeStyle = "#fffbeb";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          const cx = 256, cy = 84, spikes = 5, outerR = 44, innerR = 20;
+          for (let i = 0; i < spikes * 2; i++) {
+            const r = i % 2 === 0 ? outerR : innerR;
+            const angle = (i * Math.PI) / spikes - Math.PI / 2;
+            const x = cx + Math.cos(angle) * r;
+            const y = cy + Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // 左下与右下小礼物盒
+          const drawMiniGift = (x, y, w, h, boxColor, ribColor) => {
+            ctx.fillStyle = boxColor;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 8);
+            ctx.fill();
+            ctx.fillStyle = ribColor;
+            ctx.fillRect(x + w * 0.42, y, w * 0.16, h);
+            ctx.fillRect(x, y + h * 0.38, w, h * 0.18);
+          };
+          drawMiniGift(105, 385, 62, 54, "#ef4444", "#fde047");
+          drawMiniGift(345, 390, 58, 50, "#3b82f6", "#fda4af");
+
+          // 点缀雪花星点
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          [[88, 120, 6], [420, 135, 7], [96, 260, 5], [418, 280, 6], [160, 72, 4], [360, 78, 5]].forEach(([sx, sy, sr]) => {
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          const dataUrl = canvas.toDataURL("image/png");
+          document.getElementById("apple-touch-icon").href = dataUrl;
+          document.getElementById("favicon-icon").href = dataUrl;
+        } catch (e) {
+          // 忽略低版本环境异常
+        }
+      }
+
+      /* ========================================================================
+         2. 18 条走心且不重样的圣诞祝福语库
+         ======================================================================== */
+      const BLESSINGS = [
+        {
+          id: 1,
+          icon: "🌟",
+          title: "星光常伴 · 岁岁平安",
+          text: "愿圣诞的钟声敲响你整年的好运，愿冬夜的每一颗星星都化作温柔的守护，照亮你前行的每一步，平安顺遂，喜乐无忧。"
+        },
+        {
+          id: 2,
+          icon: "🍎",
+          title: "平平安安 · 万事胜意",
+          text: "把最甜的平安果送给你，愿你新的一年没有烦恼与焦虑，三餐四季皆有暖阳，所求皆如愿，所行皆坦途。"
+        },
+        {
+          id: 3,
+          icon: "🦌",
+          title: "麋鹿踏雪 · 好运奔赴",
+          text: "圣诞老人的麋鹿正踩着星光向你奔来，背篓里装满了健康、财富、自由与好心情，请张开双臂稳稳接住这份偏爱吧！"
+        },
+        {
+          id: 4,
+          icon: "🧣",
+          title: "冬日暖阳 · 有人疼爱",
+          text: "天冷了记得添衣，愿你在这个冬天有热气腾腾的奶茶、有温暖厚实的拥抱，也有永远偏爱你、懂你奇奇怪怪的可爱灵魂。"
+        },
+        {
+          id: 5,
+          icon: "💰",
+          title: "暴富暴美 · 钱包鼓鼓",
+          text: "圣诞树下许个愿：愿你新的一年灵感爆棚、事业一路开挂，银行卡余额节节高升，买喜欢的东西从来不用看价格！"
+        },
+        {
+          id: 6,
+          icon: "👯‍♀️",
+          title: "友谊万岁 · 岁岁年年",
+          text: "很庆幸这一年依然有你在身边！愿我们的友谊像常青的圣诞树一样永不褪色，以后还要一起吃很多顿饭、看很多场雪。"
+        },
+        {
+          id: 7,
+          icon: "🎀",
+          title: "少女心事 · 统统实现",
+          text: "不管几岁，快乐万岁！愿你永远保持对世界的好奇与热爱，眼里有星辰大海，心里有繁花似锦，永远做自己的小公主。"
+        },
+        {
+          id: 8,
+          icon: "❄️",
+          title: "初雪浪漫 · 惊喜连连",
+          text: "雪花落下的声音，是冬天在悄悄说爱你。愿你接下来的每一天都有意想不到的好消息，生活处处藏着甜滋滋的小彩蛋。"
+        },
+        {
+          id: 9,
+          icon: "🔔",
+          title: "叮叮当当 · 烦恼清零",
+          text: "摇一摇树上的金色小铃铛，把过去所有的不开心通通震散！新的一年轻装上阵，每天睡到自然醒，笑声比铃铛还清脆。"
+        },
+        {
+          id: 10,
+          icon: "🕯️",
+          title: "灯火可亲 · 家人安康",
+          text: "愿你和最爱的家人身体健康、笑口常开。无论走得多远，回头总有一盏温暖的灯为你点亮，一桌热饭等你回家。"
+        },
+        {
+          id: 11,
+          icon: "🍭",
+          title: "生活加糖 · 甜度满分",
+          text: "送你一根红白相间的圣诞拐杖糖，愿它把你平淡的日子搅拌得甜甜蜜蜜，连吹过来的晚风都带着草莓和奶油的香气。"
+        },
+        {
+          id: 12,
+          icon: "✨",
+          title: "闪闪发光 · 自信无畏",
+          text: "你本身就是一颗会发光的小星星，不必追随别人的光芒。愿你在新的一年里勇敢做自己，去闯、去爱、去绽放独一无二的精彩！"
+        },
+        {
+          id: 13,
+          icon: "🧸",
+          title: "治愈满分 · 安心好眠",
+          text: "希望这只藏在礼物盒里的小熊能抱抱辛苦了一整年的你。今晚把所有压力都放下，做个香甜的美梦，醒来又是元气满满的一天。"
+        },
+        {
+          id: 14,
+          icon: "🌈",
+          title: "好运锦鲤 · 逢考必过",
+          text: "转发这棵发光的圣诞树，你将获得全年锦鲤Buff！无论是面试、考核还是重要抉择，统统高分通过，运气好到让人羡慕。"
+        },
+        {
+          id: 15,
+          icon: "🥂",
+          title: "微醺浪漫 · 热爱生活",
+          text: "敬过去一年的勇敢与坚持，敬即将到来的崭新篇章。愿你有酒有肉有自由，有梦有爱有远方，把平凡的日子过成诗。"
+        },
+        {
+          id: 16,
+          icon: "💌",
+          title: "双向奔赴 · 浪漫满格",
+          text: "愿所有美好的相遇都恰逢其时，愿你深情不被辜负，真心总能换来真心，在浪漫的圣诞夜遇见让你心动一万次的风景。"
+        },
+        {
+          id: 17,
+          icon: "🍀",
+          title: "四叶草语 · 顺风顺水",
+          text: "悄悄在你的圣诞袜里塞进一片幸运四叶草：一叶健康、二叶财富、三叶爱情、四叶快乐，愿好运一整年都赖着你不走！"
+        },
+        {
+          id: 18,
+          icon: "🎄",
+          title: "终极彩蛋 · 快乐永驻",
+          text: "恭喜你拆开了超级圣诞祝福！愿你不仅是圣诞节快乐，而是春去秋来、朝朝暮暮，一年三百六十五天，天天都快乐！"
+        }
+      ];
+
+      /* ========================================================================
+         3. Web Audio API 八音盒与圣诞音效合成器（无外部音频文件，iOS 安全解锁）
+         ======================================================================== */
+      class FestiveSoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.bgmTimer = null;
+          this.noteIndex = 0;
+          // 《Jingle Bells》八音盒简谱频率与时值
+          this.melody = [
+            [659.25, 0.25], [659.25, 0.25], [659.25, 0.5],
+            [659.25, 0.25], [659.25, 0.25], [659.25, 0.5],
+            [659.25, 0.25], [783.99, 0.25], [523.25, 0.35], [587.33, 0.15], [659.25, 0.8],
+            [698.46, 0.25], [698.46, 0.25], [698.46, 0.35], [698.46, 0.15],
+            [698.46, 0.25], [659.25, 0.25], [659.25, 0.25], [659.25, 0.25],
+            [659.25, 0.25], [587.33, 0.25], [587.33, 0.25], [659.25, 0.25], [587.33, 0.5], [783.99, 0.5]
+          ];
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        playTone(freq, duration = 0.35, type = "sine", volume = 0.12, delay = 0) {
+          if (!this.enabled) return;
+          this.ensureContext();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        }
+
+        // 拆礼物魔法琶音
+        playGiftOpen() {
+          if (!this.enabled) return;
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((f, idx) => {
+            this.playTone(f, 0.45, "triangle", 0.14, idx * 0.065);
+          });
+        }
+
+        // 铃铛清脆声
+        playBell() {
+          if (!this.enabled) return;
+          this.playTone(1567.98, 0.55, "sine", 0.14, 0);
+          this.playTone(2349.32, 0.4, "sine", 0.07, 0.02);
+        }
+
+        // 树顶星星许愿音效
+        playStarWish() {
+          if (!this.enabled) return;
+          const notes = [880, 1174.66, 1318.51, 1760];
+          notes.forEach((f, idx) => {
+            this.playTone(f, 0.5, "sine", 0.11, idx * 0.05);
+          });
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          if (this.enabled) {
+            this.ensureContext();
+            this.startBgm();
+          } else {
+            this.stopBgm();
+          }
+          return this.enabled;
+        }
+
+        startBgm() {
+          this.stopBgm();
+          const step = () => {
+            if (!this.enabled) return;
+            const [freq, beats] = this.melody[this.noteIndex % this.melody.length];
+            this.playTone(freq, beats * 0.65, "sine", 0.075, 0);
+            this.noteIndex++;
+            this.bgmTimer = setTimeout(step, beats * 560);
+          };
+          step();
+        }
+
+        stopBgm() {
+          if (this.bgmTimer) {
+            clearTimeout(this.bgmTimer);
+            this.bgmTimer = null;
+          }
+        }
+      }
+
+      const sound = new FestiveSoundEngine();
+
+      /* ========================================================================
+         4. 游戏状态管理（安全使用 localStorage，兼容隐私模式）
+         ======================================================================== */
+      const STORAGE_KEY = "xmas_tree_unlocked_v1";
+      let unlockedIds = new Set();
+      let currentBatch = [];
+      let activeBlessing = null;
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) {
+              unlockedIds = new Set(arr);
+            }
+          }
+        } catch (e) {
+          // 隐私模式下忽略存储错误
+        }
+        updateProgressUI();
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(unlockedIds)));
+        } catch (e) {}
+        updateProgressUI();
+      }
+
+      function updateProgressUI() {
+        const count = unlockedIds.size;
+        document.getElementById("progress-text").textContent = `${count}/18`;
+        document.getElementById("drawer-count").textContent = count;
+      }
+
+      /* ========================================================================
+         5. 树下 9 个精美礼物盒布局与交互渲染
+         ======================================================================== */
+      const GIFT_SLOTS = [
+        { left: "4%",  bottom: "16px", w: 62, h: 54, box: "#e63946", lid: "#ff5a67", rib: "#ffd166", delay: "0s" },
+        { left: "18%", bottom: "42px", w: 54, h: 48, box: "#2a9d8f", lid: "#40bfa9", rib: "#fff3b0", delay: "0.4s" },
+        { left: "26%", bottom: "6px",  w: 68, h: 58, box: "#f4a261", lid: "#ffb77a", rib: "#d62828", delay: "0.8s" },
+        { left: "42%", bottom: "38px", w: 56, h: 50, box: "#8338ec", lid: "#9d5cff", rib: "#ffd166", delay: "0.2s" },
+        { left: "46%", bottom: "2px",  w: 72, h: 60, box: "#d62828", lid: "#f24444", rib: "#fef08a", delay: "1.1s" },
+        { left: "62%", bottom: "40px", w: 54, h: 48, box: "#3a86ff", lid: "#60a0ff", rib: "#ffccd5", delay: "0.6s" },
+        { left: "67%", bottom: "8px",  w: 66, h: 56, box: "#16a34a", lid: "#22c55e", rib: "#fde047", delay: "1.3s" },
+        { left: "81%", bottom: "36px", w: 52, h: 46, box: "#ec4899", lid: "#f472b6", rib: "#fef9c3", delay: "0.5s" },
+        { left: "83%", bottom: "10px", w: 60, h: 52, box: "#eab308", lid: "#facc15", rib: "#dc2626", delay: "0.9s" }
+      ];
+
+      function pickBatchOf9() {
+        // 优先挑选尚未解锁的祝福，保证友好的收集体验
+        const locked = BLESSINGS.filter((b) => !unlockedIds.has(b.id));
+        const unlocked = BLESSINGS.filter((b) => unlockedIds.has(b.id));
+        const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
+
+        const pool = [...shuffle(locked), ...shuffle(unlocked)].slice(0, 9);
+        return shuffle(pool);
+      }
+
+      function renderGifts(animateRefresh = false) {
+        const zone = document.getElementById("gifts-zone");
+        zone.innerHTML = "";
+        currentBatch = pickBatchOf9();
+
+        GIFT_SLOTS.forEach((slot, idx) => {
+          const blessing = currentBatch[idx];
+          const isOpened = unlockedIds.has(blessing.id);
+
+          const div = document.createElement("div");
+          div.className = "gift-box" + (isOpened ? " opened" : "");
+          div.style.left = slot.left;
+          div.style.bottom = slot.bottom;
+          div.style.width = slot.w + "px";
+          div.style.height = slot.h + "px";
+          div.style.animationDelay = slot.delay;
+          div.dataset.index = idx;
+
+          if (animateRefresh) {
+            div.style.transform = "scale(0.2)";
+            setTimeout(() => {
+              div.style.transform = "";
+            }, 30 + idx * 35);
+          }
+
+          div.innerHTML = `
+            <span class="gift-badge">${isOpened ? "✓" : "#" + String(blessing.id).padStart(2, "0")}</span>
+            <svg viewBox="0 0 80 72" width="100%" height="100%" style="overflow:visible; filter: drop-shadow(0 5px 8px rgba(0,0,0,0.35));">
+              <!-- 盒身 -->
+              <rect x="10" y="24" width="60" height="44" rx="7" fill="${slot.box}" />
+              <!-- 盒身竖丝带 -->
+              <rect x="34" y="24" width="12" height="44" fill="${slot.rib}" />
+              <!-- 盒盖组 -->
+              <g class="gift-lid">
+                <rect x="6" y="15" width="68" height="13" rx="5" fill="${slot.lid}" />
+                <rect x="34" y="15" width="12" height="13" fill="${slot.rib}" />
+                <!-- 蝴蝶结 -->
+                <path d="M40 15 C28 2 16 10 26 15 Z" fill="${slot.rib}" />
+                <path d="M40 15 C52 2 64 10 54 15 Z" fill="${slot.rib}" />
+                <circle cx="40" cy="15" r="4.5" fill="${slot.rib}" />
+              </g>
+            </svg>
+          `;
+
+          div.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openGiftBox(div, blessing);
+          });
+
+          zone.appendChild(div);
+        });
+      }
+
+      function openGiftBox(boxEl, blessing) {
+        // 首次交互自动解锁音频
+        if (!sound.enabled && !sound.ctx) {
+          // 保持静音按钮尊重用户，仅初始化上下文
+          sound.ensureContext();
+        }
+        if (sound.enabled) {
+          sound.playGiftOpen();
+        }
+
+        // 礼盒弹跳开盖动画
+        boxEl.classList.remove("opening");
+        void boxEl.offsetWidth;
+        boxEl.classList.add("opening", "opened");
+        const badge = boxEl.querySelector(".gift-badge");
+        if (badge) badge.textContent = "✓";
+
+        // 屏幕礼花粒子爆发
+        const rect = boxEl.getBoundingClientRect();
+        spawnConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2, 42);
+
+        // 记录解锁状态
+        unlockedIds.add(blessing.id);
+        saveProgress();
+
+        // 延迟一点展示祝福卡片，让用户看到礼盒弹开的惊喜瞬间
+        setTimeout(() => {
+          showBlessingCard(blessing);
+        }, 260);
+      }
+
+      function showBlessingCard(blessing) {
+        activeBlessing = blessing;
+        document.getElementById("card-tag").textContent = `第 ${String(blessing.id).padStart(2, "0")} / 18 份圣诞祝福`;
+        document.getElementById("card-icon").textContent = blessing.icon;
+        document.getElementById("card-title").textContent = blessing.title;
+        document.getElementById("card-body").textContent = blessing.text;
+
+        const modal = document.getElementById("card-modal");
+        modal.classList.add("show");
+      }
+
+      /* ========================================================================
+         6. Canvas 雪花飘落 & 礼花粒子特效系统
+         ======================================================================== */
+      const snowCanvas = document.getElementById("snow-canvas");
+      const snowCtx = snowCanvas.getContext("2d");
+      const fxCanvas = document.getElementById("fx-canvas");
+      const fxCtx = fxCanvas.getContext("2d");
+
+      let width = 0;
+      let height = 0;
+      let snowflakes = [];
+      let particles = [];
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+
+        [snowCanvas, fxCanvas].forEach((c) => {
+          c.width = width * dpr;
+          c.height = height * dpr;
+          c.style.width = width + "px";
+          c.style.height = height + "px";
+          const ctx = c.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        });
+
+        const targetCount = Math.min(75, Math.floor(width / 6));
+        snowflakes = Array.from({ length: targetCount }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 2.6 + 1.1,
+          speedY: Math.random() * 0.9 + 0.45,
+          sway: Math.random() * Math.PI * 2,
+          swaySpeed: Math.random() * 0.02 + 0.008,
+          alpha: Math.random() * 0.55 + 0.35
+        }));
+      }
+
+      function spawnConfetti(x, y, count = 36, goldOnly = false) {
+        const colors = goldOnly
+          ? ["#fff3b0", "#ffd166", "#f59e0b", "#ffffff"]
+          : ["#ffd166", "#ef4444", "#38bdf8", "#34d399", "#f472b6", "#ffffff"];
+
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const velocity = Math.random() * 6.5 + 2.2;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * velocity,
+            vy: Math.sin(angle) * velocity - 2.5,
+            size: Math.random() * 5 + 3,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: Math.random() * 0.018 + 0.014,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.2
+          });
+        }
+      }
+
+      function animateLoop() {
+        // 绘制雪花
+        snowCtx.clearRect(0, 0, width, height);
+        for (let i = 0; i < snowflakes.length; i++) {
+          const s = snowflakes[i];
+          s.y += s.speedY;
+          s.sway += s.swaySpeed;
+          s.x += Math.sin(s.sway) * 0.55;
+
+          if (s.y > height + 6) {
+            s.y = -6;
+            s.x = Math.random() * width;
+          }
+          if (s.x > width + 6) s.x = -6;
+          if (s.x < -6) s.x = width + 6;
+
+          snowCtx.beginPath();
+          snowCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          snowCtx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          snowCtx.fill();
+        }
+
+        // 绘制礼花/星尘粒子
+        fxCtx.clearRect(0, 0, width, height);
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.14; // 重力
+          p.vx *= 0.98;
+          p.rot += p.vRot;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          fxCtx.save();
+          fxCtx.translate(p.x, p.y);
+          fxCtx.rotate(p.rot);
+          fxCtx.globalAlpha = p.alpha;
+          fxCtx.fillStyle = p.color;
+          fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          fxCtx.restore();
+        }
+
+        requestAnimationFrame(animateLoop);
+      }
+
+      /* ========================================================================
+         7. 交互事件绑定（圣诞树挂件、图鉴、复制分享、iOS 存桌面指引）
+         ======================================================================== */
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => {
+          toast.classList.remove("show");
+        }, 2300);
+      }
+
+      function copyTextSafe(text) {
+        try {
+          const textarea = document.createElement("textarea");
+          textarea.value = text;
+          textarea.style.position = "fixed";
+          textarea.style.opacity = "0";
+          document.body.appendChild(textarea);
+          textarea.focus();
+          textarea.select();
+          document.execCommand("copy");
+          document.body.removeChild(textarea);
+          showToast("✨ 已复制祝福语，快发给朋友吧！");
+        } catch (e) {
+          showToast("🎄 截图卡片就可以直接分享给朋友啦！");
+        }
+      }
+
+      function renderCollectionGrid() {
+        const grid = document.getElementById("collection-grid");
+        grid.innerHTML = "";
+        BLESSINGS.forEach((b) => {
+          const isUnlocked = unlockedIds.has(b.id);
+          const item = document.createElement("div");
+          item.className = "mini-card " + (isUnlocked ? "unlocked" : "locked");
+          item.innerHTML = `
+            <div class="mini-card-top">
+              <span>#${String(b.id).padStart(2, "0")}</span>
+              <span>${isUnlocked ? b.icon : "🔒"}</span>
+            </div>
+            <div class="mini-card-title">${isUnlocked ? b.title : "待拆开的惊喜"}</div>
+          `;
+          if (isUnlocked) {
+            item.addEventListener("click", () => {
+              document.getElementById("collection-modal").classList.remove("show");
+              showBlessingCard(b);
+            });
+          }
+          grid.appendChild(item);
+        });
+      }
+
+      function initEvents() {
+        // 1. 音乐开关
+        const btnSound = document.getElementById("btn-sound");
+        btnSound.addEventListener("click", () => {
+          const on = sound.toggle();
+          document.getElementById("sound-icon").textContent = on ? "🎵" : "🔇";
+          document.getElementById("sound-label").textContent = on ? "播放中" : "八音盒";
+          showToast(on ? "🎶 圣诞八音盒已开启" : "🔇 已切换为静音模式");
+        });
+
+        // 2. 树顶星星点击互动
+        const treeStar = document.getElementById("tree-star");
+        treeStar.addEventListener("click", (e) => {
+          treeStar.classList.remove("spin-burst");
+          void treeStar.offsetWidth;
+          treeStar.classList.add("spin-burst");
+          sound.playStarWish();
+
+          const rect = treeStar.getBoundingClientRect();
+          spawnConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2, 34, true);
+          showToast("🌟 许个圣诞心愿吧，星光会帮你实现！");
+        });
+
+        // 3. 树上铃铛与彩球互动
+        document.querySelectorAll(".ornament-interactive").forEach((el) => {
+          el.addEventListener("click", () => {
+            const type = el.dataset.sound;
+            if (type === "bell") {
+              el.classList.remove("bell-ringing");
+              void el.offsetWidth;
+              el.classList.add("bell-ringing");
+              sound.playBell();
+            } else {
+              sound.playStarWish();
+            }
+            const rect = el.getBoundingClientRect();
+            spawnConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2, 14, true);
+          });
+        });
+
+        // 4. 换一批新礼盒
+        document.getElementById("btn-refresh-gifts").addEventListener("click", () => {
+          sound.playStarWish();
+          renderGifts(true);
+          showToast("🎁 圣诞老人刚送来一批新礼盒！");
+        });
+
+        // 5. 随机拆一个
+        document.getElementById("btn-random-open").addEventListener("click", () => {
+          const boxes = Array.from(document.querySelectorAll(".gift-box"));
+          const unopened = boxes.filter((b) => !b.classList.contains("opened"));
+          const target = unopened.length > 0
+            ? unopened[Math.floor(Math.random() * unopened.length)]
+            : boxes[Math.floor(Math.random() * boxes.length)];
+
+          if (target) {
+            const idx = Number(target.dataset.index);
+            openGiftBox(target, currentBatch[idx]);
+          }
+        });
+
+        // 6. 祝福卡片弹窗操作
+        const cardModal = document.getElementById("card-modal");
+        document.getElementById("btn-close-card").addEventListener("click", () => {
+          cardModal.classList.remove("show");
+        });
+        cardModal.addEventListener("click", (e) => {
+          if (e.target === cardModal) cardModal.classList.remove("show");
+        });
+        document.getElementById("btn-copy-blessing").addEventListener("click", () => {
+          if (!activeBlessing) return;
+          const shareMsg = `🎄【${activeBlessing.title}】\n${activeBlessing.text}\n—— 送你一棵会发礼物的圣诞树 ✨`;
+          copyTextSafe(shareMsg);
+        });
+
+        // 7. 祝福图鉴弹窗
+        const colModal = document.getElementById("collection-modal");
+        document.getElementById("btn-collection").addEventListener("click", () => {
+          renderCollectionGrid();
+          colModal.classList.add("show");
+        });
+        document.getElementById("btn-close-collection").addEventListener("click", () => {
+          colModal.classList.remove("show");
+        });
+        colModal.addEventListener("click", (e) => {
+          if (e.target === colModal) colModal.classList.remove("show");
+        });
+
+        // 8. 添加到手机桌面指引弹窗
+        const pwaModal = document.getElementById("pwa-modal");
+        document.getElementById("btn-pwa-tip").addEventListener("click", () => {
+          pwaModal.classList.add("show");
+        });
+        document.getElementById("btn-close-pwa").addEventListener("click", () => {
+          pwaModal.classList.remove("show");
+        });
+        document.getElementById("btn-ok-pwa").addEventListener("click", () => {
+          pwaModal.classList.remove("show");
+        });
+        pwaModal.addEventListener("click", (e) => {
+          if (e.target === pwaModal) pwaModal.classList.remove("show");
+        });
+      }
+
+      /* ========================================================================
+         8. 启动入口
+         ======================================================================== */
+      window.addEventListener("resize", resizeCanvases);
+      window.addEventListener("load", () => {
+        generateCuteAppIcon();
+        loadProgress();
+        resizeCanvases();
+        renderGifts(false);
+        initEvents();
+        animateLoop();
+      });
+    })();
+  </script>
+</body>
+</html>
